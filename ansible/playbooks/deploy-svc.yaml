@@ -1,0 +1,20 @@
+# Filename: deploy-svc.yaml
+- name: Deploy SVC Playbook 
+  hosts: worker1
+  vars: 
+    workspace: /home/kk/react-app
+  tasks: 
+    - name: Create Workspace directory 
+      file: 
+        path: "{{ workspace }}"
+        state: directory 
+    - name: Copy React Compose to WS 
+      copy: 
+        src: ../configs/react-compose.yaml 
+        dest: "{{workspace}}/docker-compose.yaml"
+
+    - name: Start Service 
+      command: docker compose up -d 
+      args: 
+        chdir: "{{workspace }}"
+      

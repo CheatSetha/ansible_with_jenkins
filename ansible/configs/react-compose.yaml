@@ -1,0 +1,6 @@
+services: 
+  react-svc: 
+    container_name: react-cont
+    image: reactjs-image:latest 
+    ports: 
+      - "3000:80"
