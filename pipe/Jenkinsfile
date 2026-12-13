@@ -90,6 +90,7 @@ pipeline {
             steps{
                 sh """
                 ansible worker1 -m ping 
+                ansible-playbook playbooks/deploy-svc.yaml
                 """
             }
         }
