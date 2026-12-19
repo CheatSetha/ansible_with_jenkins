@@ -8,8 +8,11 @@ pipeline {
     }
     stages {
         stage('Git Checkout') {
+
             steps {
-                git 'https://github.com/keoKAY/reactjs-devop8-template.git'
+                dir('application'){
+                    git 'https://github.com/keoKAY/reactjs-devop8-template.git'
+                }
             }
         }
 
@@ -69,7 +72,7 @@ pipeline {
         stage('Build Image') {
                     steps {
                         sh """
-                        docker build -t ${DH_IMAGE}:${TAG} -f prod.Dockerfile . 
+                        cd application && docker build -t ${DH_IMAGE}:${TAG} -f prod.Dockerfile . 
                         """
                     }
                 
