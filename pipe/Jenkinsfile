@@ -89,8 +89,7 @@ pipeline {
         stage("Deploy"){
             steps{
                 sh """
-                ansible worker1 -m ping 
-                ansible-playbook playbooks/deploy-svc.yaml
+                ansible worker2 -m ping 
                 """
             }
         }
