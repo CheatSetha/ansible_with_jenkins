@@ -86,11 +86,15 @@ pipeline {
             }
         }
 
+// Working with ansible 
         stage("Deploy"){
             steps{
-                sh """
-                ansible worker2 -m ping 
-                """
+                dir('ansible'){
+
+                    sh """
+                    ansible worker2 -m ping 
+                    """
+                }
             }
         }
             }
