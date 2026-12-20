@@ -4,7 +4,7 @@
   {{- $s := toString .Severity -}}
   {{- $_ := set $count $s (add (get $count $s) 1) -}}
 {{- end -}}{{- end -}}
-========== DEPENDENCY CHECK ==========
+============= TRIVY SCAN =============
 {{- range $levels }}
 {{ printf "%-10s %v" . (get $count .) }}
 {{- end }}

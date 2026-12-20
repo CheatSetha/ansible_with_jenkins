@@ -21,7 +21,9 @@ App source: [keoKAY/reactjs-devop8-template](https://github.com/keoKAY/reactjs-d
 | `ansible/playbooks/deploy-svc.yaml` | Deploys the app and checks that it responds |
 | `ansible/configs/react-compose.yaml` | Compose template; the pipeline sets the image |
 | `trivy/scan.sh` | Runs Trivy in Docker and writes the reports |
-| `trivy/report.tpl`, `trivy/report.css` | Layout and style of the HTML report |
+| `trivy/report.tpl` | Layout of the Trivy report |
+| `trivy/report.css` | Style shared by both reports |
+| `owasp/index.html.vsl` | Layout of the OWASP report |
 | `trivy/summary.tpl` | Short summary shown in the build log |
 | `autopush.sh` | Helper that adds, commits and pushes **all** changes |
 
@@ -29,18 +31,20 @@ App source: [keoKAY/reactjs-devop8-template](https://github.com/keoKAY/reactjs-d
 
 1. **Git Checkout**: clone the React app
 2. **Checkout Ansible**: clone this repository (Ansible and Trivy files) into `infra/`
-3. **Dependency Check**: scan `package-lock.json` with Trivy and publish an HTML report
-4. **Sonarqube Scan** and **Wait for Quality Gate**: currently disabled (`expression { false }`)
-5. **Build Image**: build `reactjs-special-g13:v1.0.<build number>`
-6. **Push**: push the image to Docker Hub
-7. **Deploy**: from `infra/ansible`, ping the worker, then run the Ansible playbook
+3. **Install Dependencies**: run `npm ci` with the Jenkins `NodeJS` tool
+4. **OWASP Dependency Check**: check the packages and publish the **OWASP Report**
+5. **Sonarqube Scan** and **Wait for Quality Gate**: currently disabled (`expression { false }`)
+6. **Build Image**: build `reactjs-special-g13:v1.0.<build number>`
+7. **Trivy Image Scan**: scan the built image and publish the **Trivy Report**
+8. **Push**: push the image to Docker Hub
+9. **Deploy**: from `infra/ansible`, ping the worker, then run the Ansible playbook
 
 Jenkins uses the inventory and playbook from GitHub, so push your changes before you build.
 
 ## Requirements
 
 - **Jenkins server**: Docker, Ansible and Git, with the `jenkins` user in the `docker` group
-- **Jenkins plugins**: Pipeline, Git, Credentials Binding, HTML Publisher, SonarQube Scanner
+- **Jenkins plugins**: Pipeline, Git, Credentials Binding, HTML Publisher, NodeJS, OWASP Dependency-Check, SonarQube Scanner
 - **Worker**: Docker with the Compose plugin, and an SSH user in the `docker` group
 - **Firewall**: port 22 open to the Jenkins server, port 3000 open to visitors
 - **Docker Hub**: a public image repository, because the worker does not log in to Docker Hub
@@ -85,7 +89,16 @@ In **Manage Jenkins > Credentials > Global > Add Credentials**:
 - Password: a Docker Hub access token with read and write access
 - ID: `DOCKERHUB`
 
-### 4. Jenkins job
+### 4. Security check tools
+
+In **Manage Jenkins > Tools**, add:
+
+- A NodeJS installation named `NodeJS`
+- A Dependency-Check installation named `OWASP-Dependency-Check`
+
+Then add a credential of kind **Secret text** with your NVD API key and the ID `NVD-API-KEY`.
+
+### 5. Jenkins job
 
 Create a **Pipeline** job using **Pipeline script from SCM**:
 
@@ -100,15 +113,19 @@ change to `pipe/Jenkinsfile`.
 
 If you fork this repository, change the URL in the `Checkout Ansible` stage to your fork.
 
-## Dependency check
+## Security checks
 
-After a build, open **Dependency Check** in the job's left menu. The build log shows a short summary.
-The check only reports: vulnerabilities do not stop the deployment.
+After a build, open **OWASP Report** or **Trivy Report** in the job's left menu.
+The checks only report: vulnerabilities do not stop the deployment.
 
-To run it yourself, from this folder:
+The first OWASP run downloads the whole vulnerability database, so it takes longer than later runs.
+
+OWASP checks the npm packages. Trivy checks the Docker image, including its system packages.
+
+To scan a local image yourself, from this folder:
 
 ```bash
-trivy/scan.sh <path-to-app> trivy-report
+trivy/scan.sh <image>:<tag> trivy-report
 ```
 
 ## Run Ansible manually

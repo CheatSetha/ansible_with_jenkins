@@ -1,0 +1,82 @@
+## Keep this file name: the report is written as index.html because of it.
+## Report template for OWASP Dependency-Check. Styled by trivy/report.css.
+## No scripts or inline styles: Jenkins blocks them in published reports.
+#set($levels = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"])
+#set($groups = {"CRITICAL": [], "HIGH": [], "MEDIUM": [], "LOW": [], "UNKNOWN": []})
+#set($names = {"CRITICAL": "Critical", "HIGH": "High", "MEDIUM": "Medium", "LOW": "Low", "UNKNOWN": "Unknown"})
+#set($total = 0)
+#foreach($dependency in $dependencies)
+#foreach($vuln in $dependency.getVulnerabilities(true))
+#set($level = "UNKNOWN")
+#if($vuln.getHighestSeverityText())#set($level = $vuln.getHighestSeverityText().toUpperCase())#end
+#if($level == "MODERATE")#set($level = "MEDIUM")#end
+#if(!$groups.containsKey($level))#set($level = "UNKNOWN")#end
+#set($ignore = $groups.get($level).add({"dep": $dependency, "vuln": $vuln}))
+#set($total = $total + 1)
+#end
+#end
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OWASP Dependency-Check</title>
+<link rel="stylesheet" href="report.css">
+</head>
+<body>
+<header>
+<h1>OWASP Dependency-Check</h1>
+<p class="muted">$enc.html($applicationName), scanned on $enc.html($scanDate)</p>
+</header>
+#if($total == 0)
+<p class="clean">No known vulnerabilities found.</p>
+#else
+<section class="summary">
+<p class="lead"><strong>$total</strong> vulnerabilities <span class="muted">$dependencies.size() dependencies scanned</span></p>
+<svg class="bar" viewBox="0 0 $total 1" preserveAspectRatio="none" aria-hidden="true">
+#set($x = 0)
+#foreach($level in $levels)
+#set($n = $groups.get($level).size())
+<rect class="$level.toLowerCase()" x="$x" y="0" width="$n" height="1"/>
+#set($x = $x + $n)
+#end
+</svg>
+<ul class="counts">
+#foreach($level in $levels)
+#if($groups.get($level).size() > 0)
+<li class="$level.toLowerCase()"><a href="#[[#]]#$level.toLowerCase()"><b>$groups.get($level).size()</b> $names.get($level)</a></li>
+#end
+#end
+</ul>
+</section>
+#foreach($level in $levels)
+#if($groups.get($level).size() > 0)
+<details id="$level.toLowerCase()" class="$level.toLowerCase()"#if($level == "CRITICAL" || $level == "HIGH") open#end>
+<summary>$names.get($level) <span class="muted">$groups.get($level).size()</span></summary>
+<table>
+<thead><tr><th>Package</th><th>Vulnerability</th><th>CVSS score</th><th>Source</th></tr></thead>
+<tbody>
+#foreach($row in $groups.get($level))
+#set($vuln = $row.vuln)
+#set($text = "No description")
+#if($vuln.description)#set($text = $vuln.description.trim())#end
+#if($text.length() > 200)#set($text = "$text.substring(0, 200)...")#end
+#set($score = "Not scored")
+#if($vuln.cvssV4)#set($score = $vuln.cvssV4.cvssData.baseScore)#elseif($vuln.cvssV3)#set($score = $vuln.cvssV3.cvssData.baseScore)#elseif($vuln.cvssV2)#set($score = $vuln.cvssV2.cvssData.baseScore)#end
+#set($link = "")
+#if($vuln.name.startsWith("CVE-"))#set($link = "https://nvd.nist.gov/vuln/detail/")#elseif($vuln.name.startsWith("GHSA-"))#set($link = "https://github.com/advisories/")#end
+<tr>
+<td class="pkg">$enc.html($row.dep.DisplayFileName)</td>
+<td>$enc.html($text)<small>#if($link != "")<a href="$link$enc.html($vuln.name)">$enc.html($vuln.name)</a>#else$enc.html($vuln.name)#end</small></td>
+<td class="ver" data-label="CVSS score">$score</td>
+<td class="ver" data-label="Source">$enc.html($vuln.getSource().name())</td>
+</tr>
+#end
+</tbody>
+</table>
+</details>
+#end
+#end
+#end
+</body>
+</html>

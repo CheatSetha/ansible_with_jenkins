@@ -24,12 +24,28 @@ pipeline {
             }
         }
 
-        stage('Dependency Check') {
+        stage('Install Dependencies') {
             steps {
-                sh 'bash infra/trivy/scan.sh application trivy-report'
+                nodejs('NodeJS') {
+                    sh 'cd application && npm ci --no-audit --no-fund'
+                }
+            }
+        }
+
+        stage('OWASP Dependency Check') {
+            steps {
+                sh 'rm -rf owasp-report && mkdir owasp-report && cp infra/trivy/report.css owasp-report/'
+                // RetireJS is off: it reads every file in node_modules, which npm audit already covers.
+                nodejs('NodeJS') {
+                    dependencyCheck(
+                        odcInstallation: 'OWASP-Dependency-Check',
+                        nvdCredentialsId: 'NVD-API-KEY',
+                        additionalArguments: '--project reactjs-special-g13 --scan application --out owasp-report --format infra/owasp/index.html.vsl --disableRetireJs --disableOssIndex --disableYarnAudit --disablePnpmAudit'
+                    )
+                }
                 publishHTML(target: [
-                    reportName: 'Dependency Check',
-                    reportDir: 'trivy-report',
+                    reportName: 'OWASP Report',
+                    reportDir: 'owasp-report',
                     reportFiles: 'index.html',
                     keepAll: true,
                     alwaysLinkToLastBuild: true,
@@ -96,6 +112,21 @@ pipeline {
                     }
                 
                 }
+
+        stage('Trivy Image Scan') {
+            steps {
+                sh 'bash infra/trivy/scan.sh "$FULL_IMAGE" trivy-report'
+                publishHTML(target: [
+                    reportName: 'Trivy Report',
+                    reportDir: 'trivy-report',
+                    reportFiles: 'index.html',
+                    keepAll: true,
+                    alwaysLinkToLastBuild: true,
+                    allowMissing: false
+                ])
+            }
+        }
+
         stage("Push"){
             steps{
                 withCredentials([usernamePassword(credentialsId: 'DOCKERHUB', passwordVariable: 'PASS', usernameVariable: 'NAME')]) {
