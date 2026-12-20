@@ -1,20 +1,31 @@
 # Filename: deploy-svc.yaml
-- name: Deploy SVC Playbook 
-  hosts: worker1
-  vars: 
-    workspace: /home/kk/react-app
-  tasks: 
-    - name: Create Workspace directory 
-      file: 
+# Usage: ansible-playbook playbooks/deploy-svc.yaml -e "react_image=<user>/<image>:<tag>"
+- name: Deploy SVC Playbook
+  hosts: workers
+  vars:
+    workspace: "/home/{{ ansible_user }}/react-app"
+  tasks:
+    - name: Create Workspace directory
+      ansible.builtin.file:
         path: "{{ workspace }}"
-        state: directory 
-    - name: Copy React Compose to WS 
-      copy: 
-        src: ../configs/react-compose.yaml 
-        dest: "{{workspace}}/docker-compose.yaml"
+        state: directory
+        mode: "0755"
 
-    - name: Start Service 
-      command: docker compose up -d 
-      args: 
-        chdir: "{{workspace }}"
-      
+    - name: Template React Compose to WS
+      ansible.builtin.template:
+        src: ../configs/react-compose.yaml
+        dest: "{{ workspace }}/docker-compose.yaml"
+        mode: "0644"
+
+    - name: Start Service
+      ansible.builtin.command: docker compose up -d
+      args:
+        chdir: "{{ workspace }}"
+
+    - name: Wait until the app responds
+      ansible.builtin.uri:
+        url: http://localhost:3000
+      register: app_check
+      until: app_check.status == 200
+      retries: 10
+      delay: 3

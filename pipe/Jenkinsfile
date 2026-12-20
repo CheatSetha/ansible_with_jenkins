@@ -11,7 +11,7 @@ pipeline {
 
             steps {
                 dir('application'){
-                    git 'https://github.com/keoKAY/reactjs-devop8-template.git'
+                    git branch: 'master', url: 'https://github.com/keoKAY/reactjs-devop8-template.git'
                 }
             }
         }
@@ -20,15 +20,12 @@ pipeline {
             when{
                 expression { false }
             }
-            environment {
-                scannerHome= tool 'sonar-scanner' 
-            }
-
             steps{
                 withSonarQubeEnv(
                     credentialsId: 'SONARQUBE-TOKEN',
                  installationName: 'sonar-scanner') {
                 script{
+                    def scannerHome = tool 'sonar-scanner'
                     def projectKey = 'reactjs-ite-template' 
                     def projectName = 'ReactjsITEtemplate'
                     def projectVersion = '1.0.0' 
@@ -80,11 +77,13 @@ pipeline {
         stage("Push"){
             steps{
                 withCredentials([usernamePassword(credentialsId: 'DOCKERHUB', passwordVariable: 'PASS', usernameVariable: 'NAME')]) {
-                sh """
-                    docker tag ${FULL_IMAGE} ${NAME}/${FULL_IMAGE}
-                    docker login -u ${NAME} -p ${PASS}
-                    docker push ${NAME}/${FULL_IMAGE}  
-                """
+                sh '''
+                    docker tag "$FULL_IMAGE" "$NAME/$FULL_IMAGE"
+                    echo "$PASS" | docker login -u "$NAME" --password-stdin
+                    docker push "$NAME/$FULL_IMAGE"
+                    docker logout
+                    docker image rm "$NAME/$FULL_IMAGE" "$FULL_IMAGE"
+                '''
                 }
             }
         }
@@ -93,13 +92,14 @@ pipeline {
         stage("Deploy"){
             steps{
                 dir('ansible'){
-
-                    sh """
-                    ansible worker2 -m ping 
-                    """
+                    withCredentials([usernamePassword(credentialsId: 'DOCKERHUB', passwordVariable: 'PASS', usernameVariable: 'NAME')]) {
+                        sh '''
+                            ansible worker2 -m ping
+                            ansible-playbook playbooks/deploy-svc.yaml -e "react_image=$NAME/$FULL_IMAGE"
+                        '''
+                    }
                 }
             }
         }
-            }
-
+    }
 }
