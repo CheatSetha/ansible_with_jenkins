@@ -16,6 +16,28 @@ pipeline {
             }
         }
 
+        stage('Checkout Ansible') {
+            steps {
+                dir('infra') {
+                    git branch: 'master', url: 'https://github.com/CheatSetha/ansible_with_jenkins.git'
+                }
+            }
+        }
+
+        stage('Dependency Check') {
+            steps {
+                sh 'bash infra/trivy/scan.sh application trivy-report'
+                publishHTML(target: [
+                    reportName: 'Dependency Check',
+                    reportDir: 'trivy-report',
+                    reportFiles: 'index.html',
+                    keepAll: true,
+                    alwaysLinkToLastBuild: true,
+                    allowMissing: false
+                ])
+            }
+        }
+
         stage('Sonarqube Scan '){
             when{
                 expression { false }
@@ -89,14 +111,6 @@ pipeline {
         }
 
 // Working with ansible 
-        stage('Checkout Ansible') {
-            steps {
-                dir('infra') {
-                    git branch: 'master', url: 'https://github.com/CheatSetha/ansible_with_jenkins.git'
-                }
-            }
-        }
-
         stage("Deploy"){
             steps{
                 dir('infra/ansible'){

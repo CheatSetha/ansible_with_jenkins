@@ -20,23 +20,27 @@ App source: [keoKAY/reactjs-devop8-template](https://github.com/keoKAY/reactjs-d
 | `ansible/inventory.ini` | Worker address, SSH user and key path |
 | `ansible/playbooks/deploy-svc.yaml` | Deploys the app and checks that it responds |
 | `ansible/configs/react-compose.yaml` | Compose template; the pipeline sets the image |
+| `trivy/scan.sh` | Runs Trivy in Docker and writes the reports |
+| `trivy/report.tpl`, `trivy/report.css` | Layout and style of the HTML report |
+| `trivy/summary.tpl` | Short summary shown in the build log |
 | `autopush.sh` | Helper that adds, commits and pushes **all** changes |
 
 ## Pipeline stages
 
 1. **Git Checkout**: clone the React app
-2. **Sonarqube Scan** and **Wait for Quality Gate**: currently disabled (`expression { false }`)
-3. **Build Image**: build `reactjs-special-g13:v1.0.<build number>`
-4. **Push**: push the image to Docker Hub
-5. **Checkout Ansible**: clone this repository into `infra/`
-6. **Deploy**: from `infra/ansible`, ping the worker, then run the Ansible playbook
+2. **Checkout Ansible**: clone this repository (Ansible and Trivy files) into `infra/`
+3. **Dependency Check**: scan `package-lock.json` with Trivy and publish an HTML report
+4. **Sonarqube Scan** and **Wait for Quality Gate**: currently disabled (`expression { false }`)
+5. **Build Image**: build `reactjs-special-g13:v1.0.<build number>`
+6. **Push**: push the image to Docker Hub
+7. **Deploy**: from `infra/ansible`, ping the worker, then run the Ansible playbook
 
 Jenkins uses the inventory and playbook from GitHub, so push your changes before you build.
 
 ## Requirements
 
 - **Jenkins server**: Docker, Ansible and Git, with the `jenkins` user in the `docker` group
-- **Jenkins plugins**: Pipeline, Git, Credentials Binding, SonarQube Scanner
+- **Jenkins plugins**: Pipeline, Git, Credentials Binding, HTML Publisher, SonarQube Scanner
 - **Worker**: Docker with the Compose plugin, and an SSH user in the `docker` group
 - **Firewall**: port 22 open to the Jenkins server, port 3000 open to visitors
 - **Docker Hub**: a public image repository, because the worker does not log in to Docker Hub
@@ -95,6 +99,17 @@ If you paste the script into the job instead (**Pipeline script**), paste it aga
 change to `pipe/Jenkinsfile`.
 
 If you fork this repository, change the URL in the `Checkout Ansible` stage to your fork.
+
+## Dependency check
+
+After a build, open **Dependency Check** in the job's left menu. The build log shows a short summary.
+The check only reports: vulnerabilities do not stop the deployment.
+
+To run it yourself, from this folder:
+
+```bash
+trivy/scan.sh <path-to-app> trivy-report
+```
 
 ## Run Ansible manually
 
