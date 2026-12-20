@@ -28,7 +28,10 @@ App source: [keoKAY/reactjs-devop8-template](https://github.com/keoKAY/reactjs-d
 2. **Sonarqube Scan** and **Wait for Quality Gate**: currently disabled (`expression { false }`)
 3. **Build Image**: build `reactjs-special-g13:v1.0.<build number>`
 4. **Push**: push the image to Docker Hub
-5. **Deploy**: ping the worker, then run the Ansible playbook
+5. **Checkout Ansible**: clone this repository into `infra/`
+6. **Deploy**: from `infra/ansible`, ping the worker, then run the Ansible playbook
+
+Jenkins uses the inventory and playbook from GitHub, so push your changes before you build.
 
 ## Requirements
 
@@ -88,6 +91,11 @@ Create a **Pipeline** job using **Pipeline script from SCM**:
 
 Click **Build Now**, then open `http://<WORKER_IP>:3000`.
 
+If you paste the script into the job instead (**Pipeline script**), paste it again after every
+change to `pipe/Jenkinsfile`.
+
+If you fork this repository, change the URL in the `Checkout Ansible` stage to your fork.
+
 ## Run Ansible manually
 
 ```bash
@@ -105,9 +113,10 @@ To roll back, run the playbook with an older tag.
 | `Permission denied (publickey)` | The username and key match, and the public key is on the worker |
 | `no such identity` | `~/.ssh/jenkins_key` exists for the user running Ansible |
 | `Could not find credentials entry with ID 'DOCKERHUB'` | The Jenkins credential ID is exactly `DOCKERHUB` |
-| `Could not match supplied host pattern` | The playbook's `hosts` value exists in `inventory.ini` |
+| `provided hosts list is empty` or `playbook ... could not be found` | The `Checkout Ansible` stage ran, and Deploy uses `dir('infra/ansible')` |
+| `Could not match supplied host pattern` | The host or group name exists in `inventory.ini` |
 | Worker cannot pull the image | The Docker Hub repository is public and the tag exists |
-| Connection times out | The worker's IP has not changed and the firewall allows the port |
+| Connection times out | The firewall allows the port, and the worker's IP has not changed. If it changed after a restart, update `inventory.ini` and push |
 
 ## Note
 
