@@ -89,9 +89,17 @@ pipeline {
         }
 
 // Working with ansible 
+        stage('Checkout Ansible') {
+            steps {
+                dir('infra') {
+                    git branch: 'master', url: 'https://github.com/CheatSetha/ansible_with_jenkins.git'
+                }
+            }
+        }
+
         stage("Deploy"){
             steps{
-                dir('ansible'){
+                dir('infra/ansible'){
                     withCredentials([usernamePassword(credentialsId: 'DOCKERHUB', passwordVariable: 'PASS', usernameVariable: 'NAME')]) {
                         sh '''
                             ansible worker2 -m ping
